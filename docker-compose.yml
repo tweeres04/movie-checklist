@@ -3,8 +3,6 @@ services:
     build: .
     container_name: movie-checklist
     restart: unless-stopped
-    ports:
-      - "3005:3000" # adjust host port to whatever's free
     volumes:
       - ./data:/data
 
