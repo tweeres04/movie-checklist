@@ -1,6 +1,6 @@
 # Movie Franchise Checklist
 
-Personal watch-list app for movies.tweeres.com. Built in a claude.ai chat, handed off here to deploy and iterate.
+Personal watch-list app for movie-checklist.tweeres.com. Built in a claude.ai chat, handed off here to deploy and iterate.
 
 ## What it is
 - Single-page checklist of the top 20 movie franchises ranked by per-film box office average (inflation-adjusted), with recommended specific films nested under several franchises (Star Wars spinoffs, MCU top 6, full Rocky/Creed run, etc.)
@@ -14,10 +14,10 @@ Personal watch-list app for movies.tweeres.com. Built in a claude.ai chat, hande
 
 ## Deploy target
 - Ubuntu homelab server, Docker + Nginx Proxy Manager + Cloudflare
-- Plan: `docker compose up -d --build`, point movies.tweeres.com at host port 3005 in NPM, add DNS record in Cloudflare
-- Data volume: `./data` — include in rclone backups
+- Deploy: `npm run deploy` — pulls origin/main on the server and rebuilds
+- Container joins the external `proxy` network; NPM forwards movie-checklist.tweeres.com to `movie-checklist:3000` (no published host port)
+- Data volume: `./data`. Not backed up, by choice — it's a for-fun app and the checks are cheap to redo.
 
 ## Possible next steps
-- Add auth or a shared-secret header if exposing publicly
 - "Watched on" dates per film
 - Pull real-time box office data instead of static numbers
