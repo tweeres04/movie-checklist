@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Franchise Watch List</title>
+<style>
+  :root {
+    --bg: #14161d;
+    --card: #1c1f29;
+    --card-done: #181b24;
+    --ink: #f2efe6;
+    --ink-dim: #8b8fa3;
+    --gold: #e5b84b;
+    --gold-dim: #9a7d33;
+    --line: #2a2e3c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    padding: 28px 16px 60px;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+  header { text-align: center; margin-bottom: 8px; }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 28px;
+    letter-spacing: 0.01em;
+    line-height: 1.15;
+  }
+  .sub { color: var(--ink-dim); font-size: 13px; margin-top: 8px; }
+
+  .progress-wrap { margin: 22px 0 26px; }
+  .progress-label {
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: var(--ink-dim); margin-bottom: 6px;
+    letter-spacing: 0.06em;
+  }
+  .progress-label b { color: var(--gold); font-variant-numeric: tabular-nums; }
+  .bar {
+    height: 6px; background: var(--line); border-radius: 3px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--gold-dim), var(--gold));
+    border-radius: 3px;
+    transition: width 0.35s ease;
+  }
+
+  ol { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .row {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .main {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease;
+  }
+  .main:hover { background: #222636; }
+  .rank {
+    font-family: Georgia, serif;
+    font-size: 15px;
+    color: var(--gold);
+    width: 26px;
+    text-align: right;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .box {
+    width: 20px; height: 20px; flex-shrink: 0;
+    border: 2px solid var(--ink-dim);
+    border-radius: 5px;
+    display: grid; place-items: center;
+    transition: all 0.15s ease;
+  }
+  .box svg { opacity: 0; transform: scale(0.5); transition: all 0.15s ease; }
+  .row.done > .main .box, .sub-item.done .box {
+    background: var(--gold); border-color: var(--gold);
+  }
+  .row.done > .main .box svg, .sub-item.done .box svg {
+    opacity: 1; transform: scale(1);
+  }
+  .name { flex: 1; font-size: 15px; font-weight: 600; }
+  .row.done > .main .name, .sub-item.done .name {
+    color: var(--ink-dim); text-decoration: line-through;
+    text-decoration-color: var(--gold-dim);
+  }
+  .meta {
+    font-size: 12px; color: var(--ink-dim);
+    font-variant-numeric: tabular-nums;
+    text-align: right; flex-shrink: 0; line-height: 1.4;
+  }
+  .meta b { color: var(--gold); font-weight: 600; display: block; }
+
+  .subs { border-top: 1px solid var(--line); padding: 6px 14px 10px 52px; }
+  .subs-label {
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink-dim); margin: 6px 0 4px;
+  }
+  .sub-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 0; cursor: pointer; user-select: none;
+  }
+  .sub-item .box { width: 17px; height: 17px; border-radius: 4px; }
+  .sub-item .name { font-size: 13.5px; font-weight: 500; }
+  .sub-item .tag { font-size: 11px; color: var(--ink-dim); flex-shrink: 0; }
+
+  .saving {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    background: var(--card); border: 1px solid var(--line);
+    color: var(--ink-dim); font-size: 12px;
+    padding: 6px 14px; border-radius: 20px;
+    opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
+  }
+  .saving.show { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Now Showing</div>
+  <h1>Franchise Watch List</h1>
+  <div class="sub">Ranked by per-film box office average, adjusted for inflation</div>
+</header>
+
+<div class="progress-wrap">
+  <div class="progress-label"><span>Progress</span><b id="count">0 / 0</b></div>
+  <div class="bar"><div class="bar-fill" id="fill"></div></div>
+</div>
+
+<ol id="list"></ol>
+<div class="saving" id="saving">Saved</div>
+
+<script>
+const CHECK_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6.5L4.8 9.2L10 3" stroke="#14161d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const franchises = [
+  { id: "avatar", name: "Avatar", avg: "$2.84B", films: 3 },
+  { id: "starwars", name: "Star Wars", avg: "$1.62B", films: 13, subs: [
+    { id: "sw-rogueone", name: "Rogue One (2016)", tag: "watch first ⭐" },
+    { id: "sw-solo", name: "Solo (2018)", tag: "if you're enjoying it" },
+    { id: "sw-clonewars", name: "The Clone Wars (2008)", tag: "skippable" },
+  ]},
+  { id: "jurassic", name: "Jurassic Park/World", avg: "$1.46B", films: 7, subLabel: "Top 3 picks", subs: [
+    { id: "jp-original", name: "Jurassic Park (1993)", tag: "watch first ⭐" },
+    { id: "jp-world", name: "Jurassic World (2015)", tag: "best of the reboots" },
+    { id: "jp-lostworld", name: "The Lost World (1997)", tag: "flawed but fun" },
+  ]},
+  { id: "pirates", name: "Pirates of the Caribbean", avg: "$1.40B", films: 5, subLabel: "Top 3 picks", subs: [
+    { id: "potc-blackpearl", name: "Curse of the Black Pearl (2003)", tag: "watch first ⭐" },
+    { id: "potc-deadmans", name: "Dead Man's Chest (2006)", tag: "great villain" },
+    { id: "potc-worldsend", name: "At World's End (2007)", tag: "closes the trilogy" },
+  ]},
+  { id: "wizarding", name: "Wizarding World", avg: "$1.35B", films: 11, subLabel: "Top 3 picks (series is sequential — start at #1)", subs: [
+    { id: "hp-azkaban", name: "Prisoner of Azkaban (2004)", tag: "best of the series" },
+    { id: "hp-hallows2", name: "Deathly Hallows Part 2 (2011)", tag: "epic finale" },
+    { id: "hp-stone", name: "Sorcerer's Stone (2001)", tag: "the starting point" },
+  ]},
+  { id: "middleearth", name: "Middle-earth", avg: "$1.35B", films: 7, subLabel: "Top 3 picks (watch in order)", subs: [
+    { id: "lotr-fellowship", name: "Fellowship of the Ring (2001)", tag: "watch first ⭐" },
+    { id: "lotr-towers", name: "The Two Towers (2002)", tag: "the middle chapter" },
+    { id: "lotr-king", name: "Return of the King (2003)", tag: "11 Oscars" },
+  ]},
+  { id: "despicable", name: "Despicable Me/Minions", avg: "$1.29B", films: 6 },
+  { id: "transformers", name: "Transformers", avg: "$1.27B", films: 5 },
+  { id: "toystory", name: "Toy Story", avg: "$1.18B", films: 5 },
+  { id: "mcu", name: "MCU", avg: "$1.16B", films: 38, subLabel: "Top 6 picks (38 films earns a bigger list)", subs: [
+    { id: "mcu-ironman", name: "Iron Man (2008)", tag: "start here ⭐" },
+    { id: "mcu-avengers", name: "The Avengers (2012)", tag: "the first team-up" },
+    { id: "mcu-wintersoldier", name: "Captain America: The Winter Soldier (2014)", tag: "best standalone" },
+    { id: "mcu-guardians", name: "Guardians of the Galaxy (2014)", tag: "the fun one" },
+    { id: "mcu-infinitywar", name: "Avengers: Infinity War (2018)", tag: "the big one" },
+    { id: "mcu-endgame", name: "Avengers: Endgame (2019)", tag: "the payoff" },
+  ]},
+  { id: "shrek", name: "Shrek", avg: "$1.05B", films: 6 },
+  { id: "indianajones", name: "Indiana Jones", avg: "$1.04B", films: 5 },
+  { id: "iceage", name: "Ice Age", avg: "$0.98B", films: 5 },
+  { id: "twilight", name: "Twilight", avg: "$0.98B", films: 5 },
+  { id: "fastsaga", name: "Fast Saga", avg: "$0.90B", films: 11, subLabel: "Top 3 picks (you've seen #1)", subs: [
+    { id: "fast-five", name: "Fast Five (2011)", tag: "where it gets great ⭐" },
+    { id: "fast-six", name: "Fast & Furious 6 (2013)", tag: "peak absurdity" },
+    { id: "fast-seven", name: "Furious 7 (2015)", tag: "the emotional one" },
+  ]},
+  { id: "bond", name: "James Bond", avg: "$0.88B", films: 25, subLabel: "Top 4 picks", subs: [
+    { id: "bond-casino", name: "Casino Royale (2006)", tag: "start here ⭐" },
+    { id: "bond-skyfall", name: "Skyfall (2012)", tag: "the modern classic" },
+    { id: "bond-goldfinger", name: "Goldfinger (1964)", tag: "vintage Bond" },
+    { id: "bond-goldeneye", name: "GoldenEye (1995)", tag: "peak Brosnan" },
+  ]},
+  { id: "mission", name: "Mission: Impossible", avg: "$0.85B", films: 8 },
+  { id: "xmen", name: "X-Men", avg: "$0.73B", films: 14, subLabel: "Top 5 picks", subs: [
+    { id: "xmen-x2", name: "X2 (2003)", tag: "start here ⭐" },
+    { id: "xmen-firstclass", name: "First Class (2011)", tag: "best prequel" },
+    { id: "xmen-dofp", name: "Days of Future Past (2014)", tag: "best ensemble" },
+    { id: "xmen-deadpool", name: "Deadpool (2016)", tag: "the wildcard" },
+    { id: "xmen-logan", name: "Logan (2017)", tag: "the masterpiece" },
+  ]},
+  { id: "dceu", name: "DC Extended Universe", avg: "$0.62B", films: 15, subLabel: "Top 3 picks", subs: [
+    { id: "dc-wonderwoman", name: "Wonder Woman (2017)", tag: "start here ⭐" },
+    { id: "dc-shazam", name: "Shazam! (2019)", tag: "the fun one" },
+    { id: "dc-snydercut", name: "Zack Snyder's Justice League (2021)", tag: "4-hour epic" },
+  ]},
+  { id: "rocky", name: "Rocky/Creed", avg: "$0.60B", films: 9, subLabel: "Full rewatch — all 9", subs: [
+    { id: "rocky-1", name: "Rocky (1976)", tag: "still the best ⭐" },
+    { id: "rocky-2", name: "Rocky II (1979)", tag: "the rematch" },
+    { id: "rocky-3", name: "Rocky III (1982)", tag: "Mr. T" },
+    { id: "rocky-4", name: "Rocky IV (1985)", tag: "peak 80s" },
+    { id: "rocky-5", name: "Rocky V (1990)", tag: "the rough one" },
+    { id: "rocky-balboa", name: "Rocky Balboa (2006)", tag: "the comeback" },
+    { id: "rocky-creed", name: "Creed (2015)", tag: "the great revival" },
+    { id: "rocky-creed2", name: "Creed II (2018)", tag: "Drago returns" },
+    { id: "rocky-creed3", name: "Creed III (2023)", tag: "no Rocky, still good" },
+  ]},
+];
+
+let checked = {};
+const STORAGE_KEY = "franchise-watchlist-checks";
+
+function allIds() {
+  const ids = [];
+  franchises.forEach(f => {
+    ids.push(f.id);
+    (f.subs || []).forEach(s => ids.push(s.id));
+  });
+  return ids;
+}
+
+function render() {
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  franchises.forEach((f, i) => {
+    const li = document.createElement("li");
+    li.className = "row" + (checked[f.id] ? " done" : "");
+
+    const main = document.createElement("div");
+    main.className = "main";
+    main.innerHTML =
+      '<span class="rank">' + (i + 1) + '</span>' +
+      '<span class="box">' + CHECK_SVG + '</span>' +
+      '<span class="name">' + f.name + '</span>' +
+      '<span class="meta"><b>' + f.avg + '</b>' + f.films + ' films</span>';
+    main.addEventListener("click", () => toggle(f.id));
+    li.appendChild(main);
+
+    if (f.subs) {
+      const subs = document.createElement("div");
+      subs.className = "subs";
+      subs.innerHTML = '<div class="subs-label">' + (f.subLabel || "Non-main saga") + '</div>';
+      f.subs.forEach(s => {
+        const item = document.createElement("div");
+        item.className = "sub-item" + (checked[s.id] ? " done" : "");
+        item.innerHTML =
+          '<span class="box">' + CHECK_SVG + '</span>' +
+          '<span class="name">' + s.name + '</span>' +
+          '<span class="tag">' + s.tag + '</span>';
+        item.addEventListener("click", (e) => { e.stopPropagation(); toggle(s.id); });
+        subs.appendChild(item);
+      });
+      li.appendChild(subs);
+    }
+    list.appendChild(li);
+  });
+  updateProgress();
+}
+
+function updateProgress() {
+  const ids = allIds();
+  const done = ids.filter(id => checked[id]).length;
+  document.getElementById("count").textContent = done + " / " + ids.length;
+  document.getElementById("fill").style.width = (done / ids.length * 100) + "%";
+}
+
+let saveTimer = null;
+async function toggle(id) {
+  checked[id] = !checked[id];
+  if (!checked[id]) delete checked[id];
+  render();
+  try {
+    await fetch("/api/checks", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(checked),
+    });
+    const el = document.getElementById("saving");
+    el.classList.add("show");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => el.classList.remove("show"), 1200);
+  } catch (e) {
+    console.error("Save failed", e);
+  }
+}
+
+async function load() {
+  try {
+    const res = await fetch("/api/checks");
+    if (res.ok) checked = await res.json();
+  } catch (e) {
+    // no saved data yet — fresh start
+  }
+  render();
+}
+
+load();
+</script>
+</body>
+</html>
